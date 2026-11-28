@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f6f8f5" />
   <title>StudyNest — Schoolwork, in one place</title>
-  <!-- KaTeX and Marked CSS/JS -->
+  <!-- KaTeX Auto-Render and Marked CSS/JS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
     :root {
@@ -609,24 +610,26 @@
       let activeSubject = 'all';
       let toastTimer;
 
-      // Helper function to render markdown and format LaTeX math expressions
+      // Helper function to render markdown and format LaTeX math expressions automatically
       function renderAIOutput(rawText, containerElement) {
         if (!window.marked) {
           containerElement.textContent = rawText;
           return;
         }
-        let html = marked.parse(rawText);
-        containerElement.innerHTML = html;
+        // Step 1: Convert Markdown (including tables and bold/italics) to HTML
+        containerElement.innerHTML = marked.parse(rawText);
 
-        // Render LaTeX math formulas if KaTeX is loaded
-        if (window.katex) {
-          containerElement.innerHTML = containerElement.innerHTML
-            .replace(/\\\[(.*?)\\\]/g, (_, math) => {
-              try { return katex.renderToString(math.trim(), { displayMode: true, throwOnError: false }); } catch(e) { return math; }
-            })
-            .replace(/\\\((.*?)\\\)/g, (_, math) => {
-              try { return katex.renderToString(math.trim(), { displayMode: false, throwOnError: false }); } catch(e) { return math; }
-            });
+        // Step 2: Automatically find and render all math formulas using KaTeX auto-render
+        if (window.renderMathInElement) {
+          renderMathInElement(containerElement, {
+            delimiters: [
+              {left: '$$', right: '$$', display: true},
+              {left: '$', right: '$', display: false},
+              {left: '\\(', right: '\\)', display: false},
+              {left: '\\[', right: '\\]', display: true}
+            ],
+            throwOnError: false
+          });
         }
       }
 
