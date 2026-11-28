@@ -616,8 +616,13 @@
           containerElement.textContent = rawText;
           return;
         }
+
+        // Preprocessor: Automatically wrap parentheses/brackets containing LaTeX commands into valid KaTeX delimiters
+        let processedText = rawText.replace(/\(([^()\n]*\\[a-zA-Z]+[^()\n]*)\)/g, '\\($1\\)');
+        processedText = processedText.replace(/\[([^\[\]\n]*\\[a-zA-Z]+[^\[\]\n]*)\]/g, '\\[$1\\]');
+
         // Step 1: Convert Markdown (including tables and bold/italics) to HTML
-        containerElement.innerHTML = marked.parse(rawText);
+        containerElement.innerHTML = marked.parse(processedText);
 
         // Step 2: Automatically find and render all math formulas using KaTeX auto-render
         if (window.renderMathInElement) {
