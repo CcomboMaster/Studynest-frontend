@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f6f8f5" />
   <title>StudyNest — Schoolwork, in one place</title>
+  <!-- KaTeX and Marked CSS/JS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
     :root {
       --bg: #f5f7f4;
@@ -139,8 +143,15 @@
     .field:focus { border-color:#9fc3ae; box-shadow:0 0 0 3px #e8f3ec; }
     textarea.field { min-height:116px; resize:vertical; }
     .ai-submit { margin-top:13px; width:100%; }
-    .ai-result { display:none; margin-top:16px; background:#f5f8f6; border:1px solid var(--line); border-radius:13px; padding:13px; color:#65786e; font-size:12px; white-space:pre-wrap; }
-    .ai-result.show { display:block; }
+    
+    /* Enhanced AI Result & Note Analysis Styles with Larger Font & Tables */
+    .ai-result, .note-analysis { display:none; margin-top:16px; background:#f5f8f6; border:1px solid var(--line); border-radius:13px; padding:18px; color:var(--ink); font-size:14.5px; line-height:1.7; }
+    .ai-result.show, .note-analysis.show { display:block; }
+    .ai-result table, .note-analysis table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.5px; }
+    .ai-result th, .ai-result td, .note-analysis th, .note-analysis td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; }
+    .ai-result th, .note-analysis th { background: var(--surface-soft); font-weight: 750; }
+    .ai-result h1, .ai-result h2, .ai-result h3, .note-analysis h1, .note-analysis h2, .note-analysis h3 { margin-top: 12px; margin-bottom: 6px; color: var(--ink); }
+
     .ai-side { padding:19px; }
     .ai-side h3 { font-size:13px; margin:0 0 12px; }
     .prompt-chip { width:100%; text-align:left; border:1px solid var(--line); background:#fff; border-radius:11px; padding:10px 11px; color:#60746a; font-size:11px; margin-bottom:7px; }
@@ -232,8 +243,6 @@
     .note-action { border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--muted); padding:7px 9px; font-size:10px; font-weight:800; }
     .note-action:hover { background:var(--surface-soft); color:var(--ink); }
     .note-action.analyse { background:var(--green-soft); color:var(--green-dark); border-color:transparent; }
-    .note-analysis { display:none; margin-top:11px; border-radius:11px; padding:11px; background:var(--surface-soft); color:var(--ink); font-size:11px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
-    .note-analysis.show { display:block; }
     .theme-picker { display:flex; align-items:center; gap:7px; }
     .theme-picker label { color:var(--muted); font-size:11px; font-weight:750; }
     .theme-picker .select-control { max-width:138px; }
@@ -322,8 +331,6 @@
     body[data-theme="dark"] .primary-btn { color:#173328; }
     body[data-theme] .empty-icon { background:var(--surface-soft); }
 
-
-    /* Additional palettes: deliberately distinct light and dark colour families. */
     body[data-theme="sunset"] {
       --bg:#fff1e9; --surface:#fffaf6; --surface-soft:#ffe6d9; --ink:#58382e;
       --muted:#987467; --line:#f1d6c9; --green:#df795b; --green-dark:#a64e37;
@@ -381,7 +388,6 @@
       --shadow:0 12px 36px rgba(0,0,0,.5);
     }
 
-    /* Make every surface, control and state follow the selected palette. */
     body[data-theme] .brand-sub,
     body[data-theme] .nav-label,
     body[data-theme] .nav-btn,
@@ -436,7 +442,6 @@
     body[data-theme="dark-rose"] .primary-btn,
     body[data-theme="dark-slate"] .primary-btn,
     body[data-theme="amoled"] .primary-btn { color:#10231c; }
-
   </style>
 </head>
 <body>
@@ -522,7 +527,6 @@
         <section class="panel wide-panel"><div class="panel-head"><div><div class="panel-title">Subject overview</div><div class="panel-sub">Choose a subject to focus your list</div></div></div><div class="subject-groups" id="subjectGroups"></div></section>
       </section>
 
-
       <section class="view" id="view-notes">
         <div class="view-heading"><div><h2>My notes</h2><p>Keep your class notes, reminders and ideas together.</p></div><button class="primary-btn" id="openAddNote"><span class="plus">＋</span> Add note</button></div>
         <div class="notes-toolbar">
@@ -604,6 +608,27 @@
       let notes = loadNotes();
       let activeSubject = 'all';
       let toastTimer;
+
+      // Helper function to render markdown and format LaTeX math expressions
+      function renderAIOutput(rawText, containerElement) {
+        if (!window.marked) {
+          containerElement.textContent = rawText;
+          return;
+        }
+        let html = marked.parse(rawText);
+        containerElement.innerHTML = html;
+
+        // Render LaTeX math formulas if KaTeX is loaded
+        if (window.katex) {
+          containerElement.innerHTML = containerElement.innerHTML
+            .replace(/\\\[(.*?)\\\]/g, (_, math) => {
+              try { return katex.renderToString(math.trim(), { displayMode: true, throwOnError: false }); } catch(e) { return math; }
+            })
+            .replace(/\\\((.*?)\\\)/g, (_, math) => {
+              try { return katex.renderToString(math.trim(), { displayMode: false, throwOnError: false }); } catch(e) { return math; }
+            });
+        }
+      }
 
       function loadTasks() {
         try {
@@ -770,7 +795,8 @@
           });
           if (!response.ok) throw new Error('AI notes endpoint is not available');
           const payload = await response.json();
-          output.textContent = payload.analysis || payload.summary || payload.answer || 'The assistant returned an empty analysis.';
+          const analysisText = payload.analysis || payload.summary || payload.answer || 'The assistant returned an empty analysis.';
+          renderAIOutput(analysisText, output);
         } catch (err) {
           output.textContent = 'Could not reach the backend server. Make sure your Render service is active.';
         } finally {
@@ -868,7 +894,8 @@
           const response=await fetch(`${BACKEND_URL}/api/explain`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject,question,grade:'11'})});
           if(!response.ok) throw new Error('AI endpoint is not available');
           const payload=await response.json();
-          result.textContent=payload.explanation || payload.answer || 'The assistant returned an empty response.';
+          const explanationText = payload.explanation || payload.answer || 'The assistant returned an empty response.';
+          renderAIOutput(explanationText, result);
         } catch (err) {
           result.textContent='Could not reach the backend server. Make sure your Render service is active.';
         }
